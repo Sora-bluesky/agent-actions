@@ -4,7 +4,7 @@
 
 - **S-01** ✅: 公式 winget configure で VS Community 2022 + 3 ワークロード導入、vswhere `-requires` で検証済み。ログ: [s01-winget-configure-log.md](s01-winget-configure-log.md)
 - **S-02** ✅: DisplayMessageApp をビルド → loose registration(証明書不要)→ Playground で登録・カタログ発見を確認。**右クリック面には全条件で露出せず**(File 入力 action 追加・explorer 再起動後も)。詳細: [notes-s02-build-sideload.md](notes-s02-build-sideload.md)
-- **S-03** 🔶: Playground の entity 種別・スキーマ v1/v2/v3 実例・Text entity 受け渡しを記録。**File entity 実データは未検証**(ファイルピッカー = PickerHost が計算機操作の許可対象にできず手動 1 操作が必要)。[notes-entities.md](notes-entities.md)
+- **S-03** ✅: entity 種別・スキーマ v1/v2/v3 実例・Text 受け渡しに加え、**File entity の `${TargetFile.Path}` 展開を実測**(Win32 フルパス + UTF-8 パーセントエンコードで URI に渡る)。[notes-entities.md](notes-entities.md)
 - **S-04** ✅: URI 発火 Success + **COM 発火 Success・Text entity「You have 1 messages.」のホスト面返却を確認**(返却系の根幹は動く)。[notes-s04-activation.md](notes-s04-activation.md)
 - **S-05** ✅: **判断 B → ユーザー承認済み**。採用: 選択肢 2(v0.1.0 の入口はレジストリ右クリック、App Actions は並行トラック維持)。[adr/0001-go-nogo-app-actions.md](adr/0001-go-nogo-app-actions.md)
 - **S-06** ✅: Claude Code ヘッドレス成功(14.6 秒 / exit 0 / stdout は回答本文のみ)。Codex も成功(37 秒、ログ混在 stdout)。未ログイン時の fail-fast 挙動(5 秒 / exit 1)も実測済み。[notes-headless.md](notes-headless.md)
@@ -13,7 +13,7 @@
 
 1. **v0.1.0 の再スコープ**(ADR-0001 の影響): release-plan の UC1/UC4 入口をレジストリ方式に読み替える改訂が必要。App Actions provider 登録は並行トラックとして計画に残す
 2. ~~Claude Code ヘッドレス再検証~~ → 完了(login 後に 14.6 秒 / exit 0 で成功、notes-headless.md 反映済み)
-3. **File entity 実データ検証**: Playground の「エンティティの追加」→ ファイル選択だけ手動操作が必要。選択後は `Samples.UriActions.DisplayFilePath`(サイドロード済み)で `${TargetFile.Path}` 展開を確認できる
+3. ~~File entity 実データ検証~~ → 完了(ユーザーのピッカー操作 + `DisplayFilePath` 実行で `${TargetFile.Path}` 展開を実測、notes-entities.md 反映済み)
 4. サイドロード済み検証環境: DisplayMessageApp(File 入力 action 改変版)/ MyMessagingApp / Testing Playground が登録済み。クローン: `C:\Users\sorab\Documents\Projects\oss\App-Actions-On-Windows-Samples`
 5. `samples/agent-launchers/cs`(公式のエージェント起動サンプル、ODR CLI・`com.microsoft.windows.ai.appAgent` 拡張)は本プロジェクトの直接の先行例。session-02 で精読推奨
 

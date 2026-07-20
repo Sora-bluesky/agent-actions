@@ -1,4 +1,4 @@
-# S-03: entity 受け渡しの観察メモ(成果物3 — 一部未検証)
+# S-03: entity 受け渡しの観察メモ(成果物3)
 
 - 実施日: 2026-07-20 / Testing Playground + サンプル action 定義の実地観察
 
@@ -19,7 +19,13 @@ Folder が UI に無い点に注意(actions.json スキーマ上は存在)。
 ## URI テンプレートの変数展開(定義ファイルからの観察)
 
 - Text: `${Message.Text}` / `${Message.ShortText}`(Playground の入力組み合わせ表示で ShortText 使用を確認)
-- File: `${TargetFile.Path}`(自作テスト action で定義。**実行は未検証** — ピッカー手動操作が必要)
+- **File: `${TargetFile.Path}` の実行を検証済み**(2026-07-20)。実測: `Claudeへの指示.md`(デスクトップ)を File entity として渡すと、プロトコル起動されたプロセスのコマンドラインは
+
+  ```
+  display-message-app://displayMessage?message=C%3A%5CUsers%5Csorab%5CDesktop%5CClaude%E3%81%B8%E3%81%AE%E6%8C%87%E7%A4%BA.md
+  ```
+
+  つまり **Path = Win32 フルパス、URI 埋め込み時に UTF-8 パーセントエンコード**される(日本語ファイル名・`\` も安全に通る)。受信側(Dispatcher)はデコード必須
 - v3 スキーマの例(agent-launchers): `sampleagentlauncher://processAgentPrompt?agentName=${agentName}&prompt=${prompt}`(`.Text` サフィックスなしの書式)
 
 ## スキーマバージョンの併存(実例)
@@ -37,8 +43,12 @@ Folder が UI に無い点に注意(actions.json スキーマ上は存在)。
 - Playground の「サンプル テキスト エンティティ」→ URI action 実行 → Success、プロバイダアプリがプロトコル起動される
 - 出力 entity 未定義の action は「アクションから出力が返されませんでした」と表示
 
-## 未検証(次セッションまたは手動確認)
+## File entity 検証時の運用メモ
 
-- [ ] File entity の実データ(Path がどう渡るか)— ピッカー 1 操作で検証可能
+- Playground で追加した entity は**ウィンドウ(インスタンス)ローカル**に保持される。別ウィンドウで action を実行しても entity は見えない — 追加と実行は同一ウィンドウで行うこと
+- URI 発火の実データ確認は、受信アプリの UI より `Get-CimInstance Win32_Process` の CommandLine を見るのが確実
+
+## 未検証(次セッション以降)
+
 - [ ] Photo / Document / リモート ファイル / 表 / 連絡先 の実データ形式
-- [ ] COM 経由での entity 受け渡し(IActionProvider 側での受信ログ)
+- [ ] COM 経由での entity 受け渡し(IActionProvider 側での受信ログ。COM 発火自体は S-04 で確認済み)
