@@ -2,7 +2,7 @@
 
 agent-actions の開発・検証に必要な前提条件と、そのインストール・確認手順。
 
-> 実機での適用実録は [s01-winget-configure.log](s01-winget-configure.log) を参照(S-01 の成果物)。
+> 実機での適用実録は [s01-winget-configure-log.md](s01-winget-configure-log.md) を参照(S-01 の成果物)。
 
 ## 前提条件一覧
 
@@ -100,4 +100,4 @@ Developer Mode は 設定 → システム → 開発者向け → 「開発者�
 
 | 日付 | マシン | OS | 結果 |
 |---|---|---|---|
-| 2026-07-20 | ThinkStation P2(RTX4070) | Windows 11 Pro 25H2 / build 26200.8875 | OS・Developer Mode・CLI 確認済み。VS は winget configure で導入(ログ参照) |
+| 2026-07-20 | ThinkStation P2(RTX4070) | Windows 11 Pro 25H2 / build 26200.8875 | 前提 4 項目すべて検証済み。VS Community 2022 17.14.37502.11 を winget configure で導入([適用ログ](s01-winget-configure-log.md)) |
