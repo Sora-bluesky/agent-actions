@@ -68,7 +68,7 @@
 |---|---|---|---|
 | A-01 | A-01 改 | ソリューション構成: `AgentActions.Core`(Dispatcher 共通ライブラリ)+ `AgentActions.Cli`(plain exe、レジストリ入口)+ テスト。MSIX/Provider Shim は AA-01 で追加 | `dotnet build` / `dotnet test` が通り Cli exe が生成される |
 | A-04 | A-04 | Dispatcher: レジストリ `%1`/`%V` と App Actions entity を共通 `ActionRequest` に正規化 → エージェント種別・モード別のコマンド組み立て | ユニットテストでコマンド文字列生成を検証(空白・日本語・`#` を含むパス) |
-| A-05 | A-05 | Windows Terminal 起動ヘルパー(cwd 指定、初期プロンプト投入) | 指定フォルダで claude / codex が起動する |
+| A-05 | A-05 | エージェント起動ヘルパー(claude.exe を cwd 指定 + 初期プロンプト引数でシェル起動 → OS 既定ターミナルで開く。**wt.exe 経由は不採用** — session-02 実測で claude が実行されない) | 指定フォルダで claude / codex が起動する |
 | A-06 | A-06 | エラーハンドリング共通化。未ログイン検知は `claude -p` の fail-fast(実測 約5 秒 / exit 1)を利用 | CLI 不在 / 未ログイン環境で明確なエラーが表示される |
 
 旧 A-02(MSIX マニフェスト)→ AA-01、旧 A-03(actions.json 生成)→ AA-02 へ移管。
@@ -77,7 +77,7 @@
 
 | ID | 旧 ID | タスク | 完了条件(検証) |
 |---|---|---|---|
-| R-01 | 新規 | install.ps1 / uninstall.ps1(`HKCU\Software\Classes` 配下のみ・管理者権限不要) | install → メニュー表示 / uninstall → `reg query` で残骸なし |
+| R-01 | 新規 | install.ps1 / uninstall.ps1(**`HKLM\Software\Classes`・管理者権限必要**。session-02 実測: 25H2 では HKCU の静的 verb が新旧メニューとも不可視のため) | install → メニュー表示 / uninstall → `reg query` で残骸なし |
 | R-02 | 新規 | カスケードメニュー(親「Agent Actions」: `MUIVerb` + `SubCommands`、Icon 指定) | ファイル / フォルダ両方で親→子の階層メニューが表示される |
 | R-03 | B-04 置換 | 対象フィルタ: UC1 = 拡張子リストのループ登録、UC3 = perceived type `image`、UC4 = `Directory` + `Directory\Background` | .exe 等の非対象でメニューが表示されない |
 | R-04 | 新規 | `%1` / `%V` → Cli 引数のクォート設計 | 空白・日本語・`#` 等を含むパスで正しく届く(A-04 テストと連動) |
