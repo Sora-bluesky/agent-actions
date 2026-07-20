@@ -38,8 +38,9 @@
 
 ## session-03 候補
 
-1. T-7 残(A-05 ヘルパー整理 / A-06 未ログイン fail-fast 検知)
-2. R-02(カスケードメニュー)+ R-03(拡張子リスト拡充・perceived type)
-3. B-01(UC4 フォルダ → codex /goal)/ B-03(UC3 画像)
-4. uninstall.ps1 の完全解除検証(検証マトリクスに追加)
-5. AA トラック着手は session-04 目安
+1. **R-06(新メニュー露出、ユーザー要望で 2-07 から前倒し)**: IExplorerCommand — 第一候補は Notepad++ 方式(ExplorerCommandHandler + COM DLL)。Codex 用メニュー項目は UC4(B-01)実装とセットで同方式・codex.ico 適用
+2. T-7 残(A-05 ヘルパー整理 / A-06 未ログイン fail-fast 検知)
+3. R-02(カスケードメニュー)+ R-03(拡張子リスト拡充・perceived type)
+4. B-01(UC4 フォルダ → codex /goal)/ B-03(UC3 画像)
+5. uninstall.ps1 の完全解除検証(検証マトリクスに追加)
+6. AA トラック着手は session-04 目安。レビューは `/codex:adversarial-review`(プラグインコマンド)を優先使用

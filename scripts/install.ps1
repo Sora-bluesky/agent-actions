@@ -8,7 +8,11 @@
 [CmdletBinding()]
 param(
     # AgentActions.Cli.exe のフルパス。省略時はリポジトリのビルド出力から探す
-    [string]$ExePath
+    [string]$ExePath,
+    # メニューアイコン(.ico / .exe / .dll)。省略時は Cli exe のアイコン。
+    # PNG は不可。ブランドロゴの ico は商標配慮によりリポ非同梱 — 各自ローカルで
+    # PNG から変換して指定する(docs/notes-s02e2e-registry.md 参照)
+    [string]$IconPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,7 +40,7 @@ foreach ($ext in $extensions) {
 
     New-Item -Path $commandKey -Force | Out-Null
     Set-ItemProperty -Path $shellKey -Name "(Default)" -Value $menuLabel
-    Set-ItemProperty -Path $shellKey -Name "Icon" -Value $ExePath
+    Set-ItemProperty -Path $shellKey -Name "Icon" -Value $(if ($IconPath) { (Resolve-Path $IconPath).Path } else { $ExePath })
     # %1 は必ず引用符付きで渡す(空白・日本語パス対策は Cli 側の ArgumentList と二段構え)
     Set-ItemProperty -Path $commandKey -Name "(Default)" -Value "`"$ExePath`" review `"%1`""
 
