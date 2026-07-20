@@ -1,24 +1,37 @@
 # agent-actions
 
+[English](README.md) | [日本語](README.ja.md)
+
 Windows-native App Action provider for AI coding agents (Claude Code / Codex).
 
-Explorer の右クリック(および OS のアクション面)から、ファイル・フォルダ・テキスト・画像を型付き entity として Claude Code / Codex に渡す。WSL2 不要。
+Pass files, folders, text, and images as typed entities to Claude Code / Codex directly from the Explorer right-click menu (and other OS action surfaces). No WSL2 required.
 
-> **Status**: pre-v0.0.1(スパイク未実施)。動くものはまだない。
+> **Status**: pre-v0.0.1 (spike not yet done). Nothing runnable exists yet.
 
-## なぜ App Actions か
+## Why App Actions?
 
-| 方式 | 向き | 渡せるもの | 結果返却 |
+| Approach | Direction | What you can pass | Result returned |
 |---|---|---|---|
-| レジストリ右クリック(既存 OSS) | OS → agent | パス文字列のみ | 不可 |
-| MCP(Desktop Commander 等) | agent → OS | — | チャット内 |
-| **App Actions(本プロジェクト)** | **OS → agent** | **型付き entity(File/Folder/Text/Photo/Document)** | **可(COM)** |
+| Registry context menu (existing OSS) | OS → agent | Path string only | No |
+| MCP (Desktop Commander, etc.) | agent → OS | — | In chat |
+| **App Actions (this project)** | **OS → agent** | **Typed entities (File/Folder/Text/Photo/Document)** | **Yes (COM)** |
 
-## ドキュメント
+## Prerequisites
 
-- 開発に参加する / Claude Code に引き継ぐ → まず `CLAUDE.md`
-- 計画: `docs/implementation-plan.md` / `docs/release-plan.md`
+- Windows 11 25H2 (OS build 26200) or 24H2 — builds with App Actions support
+- Visual Studio 2022 (.NET desktop + Windows Application Development + MSIX Packaging Tools)
+- Developer Mode enabled
+- Native Windows CLI of Claude Code / Codex, logged in
 
-## ライセンス
+See [docs/setup.md](docs/setup.md) (Japanese) for verification commands and step-by-step install instructions, including the official one-shot `winget configure` setup.
 
-MIT(予定)
+## Documentation
+
+- Contributing / handing off to Claude Code → start with [CLAUDE.md](CLAUDE.md)
+- Plans: [docs/implementation-plan.md](docs/implementation-plan.md) / [docs/release-plan.md](docs/release-plan.md)
+
+Most documents are currently in Japanese; English versions will follow as the project matures.
+
+## License
+
+[MIT](LICENSE)
