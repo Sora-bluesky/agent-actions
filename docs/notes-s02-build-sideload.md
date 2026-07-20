@@ -72,6 +72,6 @@ Add-AppxPackage -Register <bin>\AppxManifest.xml
 ## 未検証(できたことにしない)
 
 - Playground での File entity 実行(ファイルピッカーが PickerHost 別プロセスで、計算機操作の許可制約により自動化不可。手動 1 操作で検証可能)
-- COM アクティベーションの発火(MyMessagingApp 未ビルド。S-04 で実施)
+- ~~COM アクティベーションの発火~~ → S-04 で検証済み([notes-s04-activation.md](notes-s04-activation.md))
 - DisplayMessageApp ウィンドウ上の message 表示確認(マルチモニタ環境でウィンドウ位置が特定できず。URI 発火自体はプロセス起動時刻で確認済み)
 - 「設定 > アプリ > アクション」ページの状態(設定ウィンドウの表示位置問題で未確認)
