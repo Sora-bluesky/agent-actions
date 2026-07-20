@@ -1,8 +1,8 @@
 # agent-actions リリース計画とタスク分解
 
-Windows App Actions フレームワーク上に Claude Code / Codex を Action Provider として登録する OSS。本書はリリース版ごとの機能スコープと、実装タスクへの分解を定義する。
+「右クリック → エージェント」を Windows で実現する OSS。本書はリリース版ごとの機能スコープと、実装タスクへの分解を定義する。
 
-方針: **ユースケース 5 種すべてを v0.1.0 で実装**し、以降の版で基盤強化・面の拡張・エンタープライズ対応を積む。
+方針(**ADR-0001 で改訂**、2026-07-20): 現行 25H2 では App Actions が Explorer 右クリック面に露出しないため、**v0.1.0 の入口はレジストリ右クリック方式(UC1/UC3/UC4)**とする。UC2/UC5 は App Actions COM トラックで実装し、検証面は Testing Playground に限定。面が開放され次第 App Actions 側が自動有効化される並行構成を取る。
 
 ---
 
@@ -10,10 +10,10 @@ Windows App Actions フレームワーク上に Claude Code / Codex を Action P
 
 | 版 | テーマ | 主な内容 |
 |---|---|---|
-| v0.0.1 | スパイク(非公開) | 公式サンプル検証、gating 確認、撤退判断 |
-| v0.1.0 | 5 ユースケース全実装 | URI 起動系 3 + COM 返却系 2、自己署名 MSIX |
-| v0.2.0 | 設定駆動化 | カスタムアクション定義、複数選択、エージェント切替 |
-| v0.3.0 | 面の拡張と配布 | Click to Do / Copilot Actions 露出、WinGet 配布 |
+| v0.0.1 ✅ | スパイク(非公開)— 完了、ADR-0001: 判断 B 採択 | 公式サンプル検証、gating 確認、撤退判断 |
+| v0.1.0 | レジストリ入口 + App Actions 並行トラック | 起動系 3 UC(plain exe + レジストリ)、COM 返却 2 UC(Playground 面)、agentInfo 静的登録実験 |
+| v0.2.0 | 設定駆動化 | カスタムアクション定義、複数選択、エージェント切替、新メニュー露出(IExplorerCommand) |
+| v0.3.0 | 面の拡張と配布 | App Actions 面の開放監視と切替、WinGet 配布 |
 | v0.4.0 | ローカル AI 前処理 | Foundry Local トリアージ、履歴・ログ |
 | v1.0.0 | 安定版 | 署名配布の確立、API 変更追従、ドキュメント完備 |
 
@@ -32,65 +32,88 @@ Windows App Actions フレームワーク上に Claude Code / Codex を Action P
 | S-05 | **撤退判断**: 現行ビルドで third-party 露出が gating される場合の代替方針決定 | 判断結果を ADR として記録 |
 | S-06 | Claude Code / Codex ネイティブ CLI のヘッドレス実行実験(print モード、stdout 回収、未ログイン時挙動) | 要約タスクを非対話で完走し stdout 取得 |
 
-**S-05 が NG の場合**: v0.1.0 のスコープをレジストリ + Command Palette 拡張に転換し、本書を改訂する。
+**S-05 の結果**: 判断 B(gating)→ [ADR-0001](adr/0001-go-nogo-app-actions.md) にて v0.1.0 をレジストリ入口に転換(本改訂)。
 
 ---
 
-## v0.1.0 — 5 ユースケース全実装
+## v0.1.0 — レジストリ入口 + App Actions 並行トラック
 
-**テーマ**: 「右クリック → エージェント」の全 5 形をひと通り出す
+**テーマ**: 今日のビルドで動く「右クリック → エージェント」を出しつつ、App Actions の返却系資産を面の開放に備えて温存する
 
-### 収録機能(ユースケース対応)
+### 収録機能(2 トラック構成)
 
-| UC | アクション | 方式 | entity |
+**出荷トラック(レジストリ入口 / Explorer 右クリック)**
+
+| UC | アクション | 入口 | 受け渡し |
 |---|---|---|---|
-| 1 | ファイル → Claude Code レビュー起動 | URI 起動 | File |
-| 2 | 選択テキスト → Codex/Claude で変換・実装 | COM 返却 | Text |
-| 3 | 画像 → Claude Code でコード/図表生成起動 | URI 起動 | Photo |
-| 4 | フォルダ → Codex /goal 自律セッション起動 | URI 起動 | Folder |
-| 5 | ドキュメント → 要約を返す | COM 返却 | Document |
+| 1 | ファイル → Claude Code レビュー起動 | `SystemFileAssociations\<ext>\shell`(コード系拡張子) | `%1` |
+| 3 | 画像 → Claude Code でコード/図表生成起動 | `SystemFileAssociations\image\shell`(perceived type) | `%1` |
+| 4 | フォルダ → Codex /goal 自律セッション起動 | `Directory\shell` + `Directory\Background\shell` | `%1` / `%V` |
+
+**並行トラック(App Actions / 検証面は Testing Playground 限定)**
+
+| UC | アクション | 方式 | 備考 |
+|---|---|---|---|
+| 2 | 選択テキスト → 変換 → Text 返却 | COM | Explorer 面には出ない(ADR-0001)。面の開放待ち |
+| 5 | ドキュメント → 要約 → Text 返却 | COM | 同上。COM 返却の動作自体は S-04 で実証済み |
+| — | agentInfo 静的登録実験 | `com.microsoft.windows.ai.agentInfo` + agentStatic.json | AI ホスト面への露出実験。odr.exe 動的登録は不採用 |
+
+**v0.1.0 の明示的な制限**: 複数選択は対象外(レジストリ方式は選択ファイルごとに 1 プロセス起動される。対応は 2-02)。レジストリ項目は Windows 11 の既定では「その他のオプションを確認」(旧メニュー)側に表示される(R-05)。
 
 ### タスク分解
 
-#### ブロック A: 基盤(先行)
+#### ブロック A: 基盤(両入口共通・先行)
+
+| ID | 旧 ID | タスク | 完了条件(検証) |
+|---|---|---|---|
+| A-01 | A-01 改 | ソリューション構成: `AgentActions.Core`(Dispatcher 共通ライブラリ)+ `AgentActions.Cli`(plain exe、レジストリ入口)+ テスト。MSIX/Provider Shim は AA-01 で追加 | `dotnet build` / `dotnet test` が通り Cli exe が生成される |
+| A-04 | A-04 | Dispatcher: レジストリ `%1`/`%V` と App Actions entity を共通 `ActionRequest` に正規化 → エージェント種別・モード別のコマンド組み立て | ユニットテストでコマンド文字列生成を検証(空白・日本語・`#` を含むパス) |
+| A-05 | A-05 | エージェント起動ヘルパー(claude.exe を cwd 指定 + 初期プロンプト引数でシェル起動 → OS 既定ターミナルで開く。**wt.exe 経由は不採用** — session-02 実測で claude が実行されない) | 指定フォルダで claude / codex が起動する |
+| A-06 | A-06 | エラーハンドリング共通化。未ログイン検知は `claude -p` の fail-fast(実測 約5 秒 / exit 1)を利用 | CLI 不在 / 未ログイン環境で明確なエラーが表示される |
+
+旧 A-02(MSIX マニフェスト)→ AA-01、旧 A-03(actions.json 生成)→ AA-02 へ移管。
+
+#### ブロック R: レジストリ入口(新設)
+
+| ID | 旧 ID | タスク | 完了条件(検証) |
+|---|---|---|---|
+| R-01 | 新規 | install.ps1 / uninstall.ps1(**`HKLM\Software\Classes`・管理者権限必要**。session-02 実測: 25H2 では HKCU の静的 verb が新旧メニューとも不可視のため) | install → メニュー表示 / uninstall → `reg query` で残骸なし |
+| R-02 | 新規 | カスケードメニュー(親「Agent Actions」: `MUIVerb` + `SubCommands`、Icon 指定) | ファイル / フォルダ両方で親→子の階層メニューが表示される |
+| R-03 | B-04 置換 | 対象フィルタ: UC1 = 拡張子リストのループ登録、UC3 = perceived type `image`、UC4 = `Directory` + `Directory\Background` | .exe 等の非対象でメニューが表示されない |
+| R-04 | 新規 | `%1` / `%V` → Cli 引数のクォート設計 | 空白・日本語・`#` 等を含むパスで正しく届く(A-04 テストと連動) |
+| R-05 | 新規 | Win11 メニュー階層制約の文書化(既定では旧メニュー側にのみ表示 = 仕様。トップレベル露出は 2-07 へ) | README に制約と実機スクショを記載。新旧メニューでの表示位置を実機確認 |
+
+#### ブロック B: 起動系ロジック(ID 維持、入口をレジストリに読み替え)
 
 | ID | タスク | 完了条件(検証) |
 |---|---|---|
-| A-01 | ソリューション構成作成(Provider Shim / Dispatcher / 共通ライブラリの 3 プロジェクト) | ビルドが通り空の MSIX が生成される |
-| A-02 | MSIX マニフェスト整備(uap3:AppExtension = com.microsoft.windows.ai.actions、com2:Extension の CLSID 登録) | サイドロード後、システムに Provider として登録される |
-| A-03 | actions.json 骨格作成(Microsoft.AI.Actions 属性からの自動生成パイプライン確立) | 属性変更 → ビルド → JSON 再生成が回る |
-| A-04 | Dispatcher 実装: entity → コマンド組み立ての共通層(エージェント種別 / 起動・返却モードの抽象化) | ユニットテストでコマンド文字列生成を検証 |
-| A-05 | Windows Terminal 起動ヘルパー(cwd 指定、初期入力投入) | 指定フォルダで claude / codex が起動する |
-| A-06 | エラーハンドリング共通化(CLI 未インストール / 未ログイン検知、ユーザー向けメッセージ) | CLI 不在環境で明確なエラーが表示される |
+| B-01 | UC4: フォルダパス受理 → goal.md テンプレート生成(番号付き成果物・TASK クローズ契約差し込み)→ codex /goal 起動 | フォルダ右クリックから自律セッションが開始し goal.md の内容が反映されている |
+| B-02 | UC1: ファイルパス受理 → レビュープロンプト + `@file` 参照で claude 起動 | .py / .rs / .md で右クリック → レビューが始まる |
+| B-03 | UC3: 画像パス受理 → 画像パスを添えて claude 起動(スクショ → 実装プロンプト) | .png / .jpg 右クリック → 画像を読んだ応答が返る |
+| ~~B-04~~ | 廃止 → R-03(actions.json の where 句は AA-02 の一部として並行トラックに残す) | — |
 
-#### ブロック B: URI 起動系(UC1 / UC3 / UC4)
+#### ブロック AA: App Actions 並行トラック(旧 A-02/A-03 + C ブロック統合)
 
-| ID | タスク | 完了条件(検証) |
-|---|---|---|
-| B-01 | UC4: Folder entity 受理 → goal.md テンプレート生成(番号付き成果物・TASK クローズ契約差し込み) → codex /goal 起動 | フォルダ右クリックから自律セッションが開始し goal.md の内容が反映されている |
-| B-02 | UC1: File entity 受理 → レビュープロンプト + @file 参照で claude 起動 | .py / .rs / .md で右クリック → レビューが始まる |
-| B-03 | UC3: Photo entity 受理 → 画像パスを添えて claude 起動(スクショ → 実装プロンプト) | .png / .jpg 右クリック → 画像を読んだ応答が返る |
-| B-04 | actions.json の where 句設計(拡張子フィルタ、非対象ファイルで非表示) | .exe 等でアクションが表示されない |
-
-#### ブロック C: COM 返却系(UC2 / UC5)— B 完了後に着手
-
-| ID | タスク | 完了条件(検証) |
-|---|---|---|
-| C-01 | COM アクティベーションハンドラ実装(invocation.clsid 一致、ライフサイクル管理) | ホスト面からハンドラが起動しログが残る |
-| C-02 | ヘッドレス実行エンジン(print モード実行、タイムアウト、キャンセル) | 長文でもキャンセルが効き、プロセスが残留しない |
-| C-03 | UC5: Document entity → 要約 → Text entity 返却 | 要約結果がホスト面に表示される(表示のされ方を記録) |
-| C-04 | UC2: Text entity → 変換(実装 / 翻訳 / humanize のプリセット 3 種) → Text entity 返却 | 選択テキストの変換結果が返る |
-| C-05 | ストリーミング返却の実験と実装(不可なら一括返却フォールバック) | どちらの方式で出荷したかを README に明記 |
-| C-06 | **切り出し判断点**: C-01〜02 で想定超の障害が出た場合、UC2/UC5 を v0.1.1 に分離するか判断 | 判断結果を ADR として記録 |
+| ID | 旧 ID | タスク | 完了条件(検証) |
+|---|---|---|---|
+| AA-01 | A-02 | Provider Shim プロジェクト + MSIX マニフェスト(uap3:AppExtension / com2:Extension)。開発中は loose registration(証明書不要、S-02 実証) | Playground 登録タブに Provider が表示される |
+| AA-02 | A-03 | actions.json 整備: UC2/UC5 の COM 定義 + **UC1/3/4 の URI 定義も宣言**(面が開けば自動有効化の実装形)。属性からの自動生成パイプライン | カタログ発見 + 再登録手順(`-ForceUpdateFromAnyVersion` + Playground 再起動)がドキュメント化されている |
+| AA-03 | C-01 | COM アクティベーションハンドラ(invocation.clsid 一致、ライフサイクル管理) | Playground から発火しログが残る |
+| AA-04 | C-02 | ヘッドレス実行エンジン(`claude -p`、タイムアウト、キャンセル。CLI に timeout フラグは無いためプロセス管理で制御 — S-06) | 長文でもキャンセルが効き、プロセスが残留しない |
+| AA-05 | C-03 | UC5: Document → 要約 → Text 返却 | Playground 面に要約が表示される(面を明記して記録) |
+| AA-06 | C-04 | UC2: Text → 変換(実装 / 翻訳 / humanize プリセット 3 種)→ Text 返却 | Playground で変換結果が返る |
+| AA-07 | C-05 | ストリーミング返却の実験(不可なら一括返却フォールバック) | 採用方式を README に明記 |
+| AA-08 | 新規 | agentInfo 静的登録実験: `com.microsoft.windows.ai.agentInfo` 拡張 + agentStatic.json(`action_id` → actions.json の action id の二層参照。公式 agent-launchers の実コード準拠 — README には誤記あり) | エラーなくデプロイ・登録される。確認できるホスト面があれば列挙を記録、なければ登録成功ログを成果物とする |
+| AA-09 | C-06 | **切り出し判断点**: AA トラックの障害が出荷トラックに波及しそうな場合、AA を v0.1.1 に分離するか ADR で判断 | 判断結果を ADR として記録 |
 
 #### ブロック D: 出荷
 
 | ID | タスク | 完了条件(検証) |
 |---|---|---|
-| D-01 | 自己署名証明書での署名とサイドロード手順書 | クリーン環境の別マシンで手順書どおりに導入成功 |
-| D-02 | README(前提条件・導入・5 アクションの使い方・既知の制限) | 第三者レビュー(または別セッションの Claude によるレビュー)で手順再現性を確認 |
-| D-03 | GitHub 公開(MIT)、既存手法との差別化説明(レジストリ方式 / MCP との「向き」の違い) | リポジトリ公開、v0.1.0 タグ |
-| D-04 | 統合検証: 5 ユースケースを実ファイルで通しテスト(検証マトリクス作成) | 全 UC が検証マトリクス上で PASS |
+| D-01 | plain exe 配布(dotnet publish + install.ps1)の導入手順書。AA トラックの loose registration 手順は実験手順書として分離 | クリーン環境の別マシンで手順書どおりに導入成功 |
+| D-02 | README(前提条件・導入・アクションの使い方・既知の制限)。レジストリ方式が主、App Actions は実験節。制限に「旧メニュー階層」「UC2/5 は Playground 限定」を明記 | 第三者レビュー(または別セッションの Claude によるレビュー)で手順再現性を確認 |
+| D-03 | GitHub 公開(MIT)、既存手法との差別化説明(単純レジストリ OSS との違い = 共通 Dispatcher・将来の App Actions 自動有効化 / MCP との「向き」の違い) | リポジトリ公開、v0.1.0 タグ |
+| D-04 | 統合検証マトリクス: UC1/3/4 = Explorer 実右クリック、UC2/5 = Playground 面(面の但し書き付き) | 全項目 PASS |
 
 ---
 
@@ -100,12 +123,13 @@ Windows App Actions フレームワーク上に Claude Code / Codex を Action P
 
 | ID | 機能 | 内容 |
 |---|---|---|
-| 2-01 | カスタムアクション定義 | ユーザー JSON(プロンプトテンプレート / 対象拡張子 / エージェント / 起動 or 返却)→ actions.json 再生成 CLI |
+| 2-01 | カスタムアクション定義 | ユーザー JSON(プロンプトテンプレート / 対象拡張子 / エージェント / 起動 or 返却)→ **レジストリ登録と actions.json の両方**を再生成する CLI |
 | 2-02 | 複数選択対応 | 複数 File entity の一括投入(まとめてレビュー、比較レビュー) |
 | 2-03 | エージェント切替 | 同一アクションで Claude Code / Codex を設定で切替。モデル指定オプション |
 | 2-04 | goal.md テンプレートのユーザー編集 | テンプレート差し替え、変数展開の文書化 |
 | 2-05 | 実行前確認ダイアログ(任意) | 返却系でプロンプト内容をプレビューしてから実行 |
 | 2-06 | ログ基盤 | 実行履歴(いつ・どの entity・どのアクション)のローカル記録 |
+| 2-07 | 新コンテキストメニュー露出 | IExplorerCommand + sparse MSIX による Windows 11 新メニュー(トップレベル)対応 — R-05 の制約解消 |
 
 ---
 
@@ -115,8 +139,8 @@ Windows App Actions フレームワーク上に Claude Code / Codex を Action P
 
 | ID | 機能 | 内容 |
 |---|---|---|
-| 3-01 | Click to Do / Copilot Actions 面への露出 | gating 条件の実機調査と対応(Copilot+ 機での検証が必要) |
-| 3-02 | WinGet 配布 | 署名方針の決定(Store / 証明書購入 / サイドロード継続)と manifest 提出 |
+| 3-01 | App Actions 面の開放監視と切替 | ADR-0001 の再検討条件(将来ビルドでの右クリック露出 / Click to Do・Copilot Actions の third-party 開放 / 公式ドキュメントでの露出条件明記)を監視し、開放時に AA トラックを主入口へ昇格 |
+| 3-02 | WinGet 配布 | plain exe 化により署名障壁は低下(portable/zip も選択肢)。方針決定と manifest 提出 |
 | 3-03 | PowerToys Command Palette 拡張(コンパニオン) | 同じ Dispatcher を Command Palette からも呼べる別入口 |
 | 3-04 | 返却系 UX 改善 | ストリーミング安定化、進捗表示、部分結果コピー |
 | 3-05 | 画像系強化 | UC3 の返却版(スクショ → コードを Text entity で返す) |
@@ -151,28 +175,32 @@ Windows App Actions フレームワーク上に Claude Code / Codex を Action P
 ## 横断的な原則
 
 1. **各タスクは完了条件(検証)を満たすまで完了宣言しない**
-2. 撤退判断・切り出し判断(S-05、C-06)は必ず ADR として記録し、後続版の計画に反映する
+2. 撤退判断・切り出し判断(S-05、AA-09)は必ず ADR として記録し、後続版の計画に反映する
 3. API が実験段階のため、Shim を薄く保ち変更影響を Dispatcher より奥に波及させない
 4. Codex の Windows サポートは experimental のため、返却系はまず Claude Code で確立し、Codex は起動系から順に対応する
+5. **並行トラック(AA)は出荷トラックをブロックしない**。AA の遅延・障害は v0.1.0 リリースを止めず、到達点を D-02 の README に反映するのみ(判断点は AA-09)
 
 ---
 
 ## 依存関係とクリティカルパス
 
 ```
-S-01 → S-02 → S-05(撤退判断)
-                 │
-                 ▼
-        A-01〜A-06(基盤)
-                 │
-        ┌────────┴────────┐
-        ▼                 ▼
-   B-01〜B-04        C-01〜C-06
-  (URI 起動系)      (COM 返却系)
-        └────────┬────────┘
-                 ▼
-           D-01〜D-04(出荷)
+S(session-01 完了 ✅)→ ADR-0001(判断 B)
+         │
+         ▼
+   A-01 / A-04〜A-06(基盤: Core + Cli + Dispatcher)
+         │
+   ┌─────┴──────────────────┐
+   ▼                        ▼(並行・非ブロッキング)
+ R-01〜R-05             AA-01〜AA-09
+(レジストリ入口)      (App Actions トラック)
+   │
+   ▼
+ B-01〜B-03(起動系ロジック)
+   │
+   ▼
+ D-01〜D-04(出荷)
 ```
 
-- クリティカルパス上の最大リスクは **S-05(gating)** と **C-01〜02(COM + ヘッドレス実行)**
-- B と C は A 完了後に並行可能だが、1 人開発なら B → C の順(早期に動くものを持つ)
+- クリティカルパス: **A → R → B → D**。最大リスクは R-05(旧メニュー階層の UX 受容)と AA-03/04(COM + ヘッドレス)だが、後者はパス外
+- 1 人開発の順序: A → R+B で E2E 1 本(UC1)を最速で通す → 残 UC → AA

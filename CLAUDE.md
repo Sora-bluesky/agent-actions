@@ -17,6 +17,13 @@ Windows App Actions フレームワーク上に Claude Code / Codex を Action P
 - Claude Code / Codex はネイティブ Windows CLI を直接呼ぶ
 - パスは Windows 形式(`C:\...`)で扱う
 
+## 検証で確定した挙動(session-01 実測)
+
+- Developer Mode 有効なら自己署名証明書は不要(`Add-AppxPackage -Register <bin>\AppxManifest.xml` の loose registration で足りる)
+- actions.json / registration.json の変更反映 = 再登録(`-ForceUpdateFromAnyVersion`)+ Testing Playground 再起動が必須
+- CLI のログイン確認は `claude --version` では不可。`claude -p` の fail-fast(約 5 秒 / exit 1)で判定する
+- COM 系サンプルは bin に `Assets\registration.json` がコピーされないことがある(手動コピーで解決)
+
 ## 作業の原則
 
 1. **完了条件(検証)を満たすまで完了を宣言しない**。検証できない場合は「未検証」と明記する
@@ -36,6 +43,7 @@ Windows App Actions フレームワーク上に Claude Code / Codex を Action P
 ## 用語
 
 - **entity**: App Actions の入出力型(File / Folder / Text / Photo / Document)
-- **起動系(URI)**: エージェントをターミナルで起動して終わり。結果は返さない
+- **起動系**: エージェントをターミナルで起動して終わり。結果は返さない。v0.1.0 の入口はレジストリ右クリック(将来 App Actions URI が併走)
 - **返却系(COM)**: ヘッドレス実行し、結果を Text entity でホスト面へ返す
+- **出荷トラック / 並行トラック(AA)**: v0.1.0 のレジストリ入口 / App Actions 側(検証面は Testing Playground 限定)。`docs/release-plan.md` 参照
 - **UC1〜UC5**: `docs/release-plan.md` のユースケース番号
