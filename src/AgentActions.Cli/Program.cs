@@ -31,11 +31,21 @@ if (!File.Exists(targetPath))
 
 var spec = CommandBuilder.Build(new ActionRequest(verb.Value, targetPath));
 
+// セキュリティ: UseShellExecute=true は WorkingDirectory(=右クリック対象のフォルダ)も
+// 実行ファイル探索に使うため、裸のコマンド名のままでは対象フォルダに置かれた
+// 偽 claude.exe を実行し得る。起動前に PATH から絶対パスへ解決する。
+var resolvedExe = ResolveFromSystemPath(spec.FileName);
+if (resolvedExe is null)
+{
+    ShowError($"{spec.FileName} が PATH に見つかりません。Claude Code CLI をインストールしてください。");
+    return 4;
+}
+
 // UseShellExecute = true: コンソールアプリに新しいコンソール(既定ターミナル)を
 // 割り当てるため。false だとレジストリ起動時にコンソール無しで裏起動してしまう。
 var psi = new ProcessStartInfo
 {
-    FileName = spec.FileName,
+    FileName = resolvedExe,
     WorkingDirectory = spec.WorkingDirectory,
     UseShellExecute = true,
 };
@@ -53,6 +63,29 @@ catch (Exception ex)
 {
     ShowError($"エージェントの起動に失敗しました: {ex.Message}");
     return 1;
+}
+
+// PATH 環境変数のディレクトリだけを探索して実行ファイルの絶対パスを返す。
+// カレントディレクトリ・WorkingDirectory は意図的に探索しない(偽 exe 対策)。
+static string? ResolveFromSystemPath(string exeName)
+{
+    var pathValue = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+    foreach (var dir in pathValue.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        try
+        {
+            var candidate = Path.Combine(dir, exeName);
+            if (File.Exists(candidate))
+            {
+                return Path.GetFullPath(candidate);
+            }
+        }
+        catch (ArgumentException)
+        {
+            // PATH 内の不正なエントリは無視する
+        }
+    }
+    return null;
 }
 
 // レジストリ起動ではコンソールが出ない/即閉じるため、エラーは MessageBox で通知する。
