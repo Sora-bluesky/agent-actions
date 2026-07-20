@@ -42,6 +42,12 @@ claude.exe "@Claudeへの指示.md をレビューしてください。観点: �
 - `.ps1` に日本語コメントを書く場合は UTF-8 **BOM 付き**必須(PowerShell 5.1 の cp932 誤読でパースが無音破壊される — グローバル rules 既知の罠を本リポでも踏襲)
 - PowerShell のレジストリ操作で `*` を含むパスは `-LiteralPath` 必須。`-Path` だとワイルドカード展開され **Classes 配下 323 キーへの誤書き込み事故**が起きた(即時全ロールバック済み・残骸ゼロ確認済み)。インストーラでは `reg.exe` または `-LiteralPath` を使う
 
+## メニューアイコン(2026-07-20 追記)
+
+- verb の `Icon` 値は **PNG 不可**(ico / exe / dll のみ)。ブランド PNG は System.Drawing で 16/32/48 マルチサイズ ico に変換して指定(実機で Claude Code ロゴの表示を確認済み)
+- ico はローカル生成(`C:\Users\sorab\Desktop\logos\claudecode.ico` 等)。**商標配慮でリポには同梱しない** — install.ps1 の `-IconPath` で各自指定する設計
+- 旧メニューでは「Claude Code でレビュー」が「Copilot に質問」の直上に表示された(並び順は OS 決定であり位置指定 API は無い — 新メニューでも同様)
+
 ## 未検証
 
 - [ ] claude 側のレビュー応答内容(ターミナル画面の目視はユーザー確認待ち。起動とプロンプト受領はプロセス証跡で確認済み)
