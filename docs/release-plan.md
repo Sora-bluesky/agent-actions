@@ -78,7 +78,7 @@
 | ID | 旧 ID | タスク | 完了条件(検証) |
 |---|---|---|---|
 | R-01 | 新規 | install.ps1 / uninstall.ps1(**`HKLM\Software\Classes`・管理者権限必要**。session-02 実測: 25H2 では HKCU の静的 verb が新旧メニューとも不可視のため) | install → メニュー表示 / uninstall → `reg query` で残骸なし |
-| R-02 | 新規 | カスケードメニュー(親「Agent Actions」: `MUIVerb` + `SubCommands`、Icon 指定) | ファイル / フォルダ両方で親→子の階層メニューが表示される |
+| R-02 | 新規 | カスケードメニュー(親「Agent Actions」: `MUIVerb` + `SubCommands`)。子コマンドは `HKLM\...\Explorer\CommandStore\shell` に一意名(`AgentActions.*`)で実装し、ファイル用 `%1` / フォルダ背景用 `%V` の引数契約を子ごとに定義。CommandStore は共有領域のため、登録した子の名前一覧を uninstall の削除許可リストとして管理する | ファイル / フォルダ両方で親→子メニュー表示 + 各子の実起動 + uninstall 後に CommandStore 残骸なし |
 | R-03 | B-04 置換 | 対象フィルタ: UC1 = 拡張子リストのループ登録、UC3 = perceived type `image`、UC4 = `Directory` + `Directory\Background` | .exe 等の非対象でメニューが表示されない |
 | R-04 | 新規 | `%1` / `%V` → Cli 引数のクォート設計 | 空白・日本語・`#` 等を含むパスで正しく届く(A-04 テストと連動) |
 | R-05 | 新規 | Win11 メニュー階層制約の文書化(既定では旧メニュー側にのみ表示 = 仕様。トップレベル露出は 2-07 へ) | README に制約と実機スクショを記載。新旧メニューでの表示位置を実機確認 |
@@ -97,7 +97,7 @@
 | ID | 旧 ID | タスク | 完了条件(検証) |
 |---|---|---|---|
 | AA-01 | A-02 | Provider Shim プロジェクト + MSIX マニフェスト(uap3:AppExtension / com2:Extension)。開発中は loose registration(証明書不要、S-02 実証) | Playground 登録タブに Provider が表示される |
-| AA-02 | A-03 | actions.json 整備: UC2/UC5 の COM 定義 + **UC1/3/4 の URI 定義も宣言**(面が開けば自動有効化の実装形)。属性からの自動生成パイプライン | カタログ発見 + 再登録手順(`-ForceUpdateFromAnyVersion` + Playground 再起動)がドキュメント化されている |
+| AA-02 | A-03 | actions.json 整備: UC2/UC5 の COM 定義 + **UC1/3/4 の URI 定義も宣言**(面が開けば自動有効化の実装形。URI の受け手は AA-01 のマニフェストでプロトコル登録し、ハンドラは Cli に委譲)。**手書き JSON を正本**とし、スキーマ検証 + ID 参照整合性テストのみ置く(属性からの自動生成は 2-01 でユーザー定義を正本にする際に導入 — Codex レビュー指摘) | カタログ発見 + 再登録手順(`-ForceUpdateFromAnyVersion` + Playground 再起動)がドキュメント化されている |
 | AA-03 | C-01 | COM アクティベーションハンドラ(invocation.clsid 一致、ライフサイクル管理) | Playground から発火しログが残る |
 | AA-04 | C-02 | ヘッドレス実行エンジン(`claude -p`、タイムアウト、キャンセル。CLI に timeout フラグは無いためプロセス管理で制御 — S-06) | 長文でもキャンセルが効き、プロセスが残留しない |
 | AA-05 | C-03 | UC5: Document → 要約 → Text 返却 | Playground 面に要約が表示される(面を明記して記録) |
@@ -113,7 +113,7 @@
 | D-01 | plain exe 配布(dotnet publish + install.ps1)の導入手順書。AA トラックの loose registration 手順は実験手順書として分離 | クリーン環境の別マシンで手順書どおりに導入成功 |
 | D-02 | README(前提条件・導入・アクションの使い方・既知の制限)。レジストリ方式が主、App Actions は実験節。制限に「旧メニュー階層」「UC2/5 は Playground 限定」を明記 | 第三者レビュー(または別セッションの Claude によるレビュー)で手順再現性を確認 |
 | D-03 | GitHub 公開(MIT)、既存手法との差別化説明(単純レジストリ OSS との違い = 共通 Dispatcher・将来の App Actions 自動有効化 / MCP との「向き」の違い) | リポジトリ公開、v0.1.0 タグ |
-| D-04 | 統合検証マトリクス: UC1/3/4 = Explorer 実右クリック、UC2/5 = Playground 面(面の但し書き付き) | 全項目 PASS |
+| D-04 | 統合検証マトリクス: UC1/3/4 = Explorer 実右クリック、UC2/5 = Playground 面(面の但し書き付き) | **出荷トラック(UC1/3/4)の全項目 PASS が出荷条件**。AA 側(UC2/5)は到達点を記録し README に反映(原則 5 と整合 — 出荷をブロックしない) |
 
 ---
 
@@ -202,5 +202,5 @@ S(session-01 完了 ✅)→ ADR-0001(判断 B)
  D-01〜D-04(出荷)
 ```
 
-- クリティカルパス: **A → R → B → D**。最大リスクは R-05(旧メニュー階層の UX 受容)と AA-03/04(COM + ヘッドレス)だが、後者はパス外
-- 1 人開発の順序: A → R+B で E2E 1 本(UC1)を最速で通す → 残 UC → AA
+- クリティカルパス: **A → R+B → D**。最大リスクは R-05(旧メニュー階層の UX 受容)と AA-03/04(COM + ヘッドレス)だが、後者はパス外
+- **R と B は工程別でなく UC 縦割り(UC1 → UC4 → UC3)で実装・検証する**(子メニューの引数契約は呼び先の verb 仕様が先に確定していないと書けないため — Codex レビュー指摘。session-02 の UC1 walking skeleton がこの形)
