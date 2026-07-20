@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- Shell の COM 定義をソース共有(NativeLib プロジェクトへの ProjectReference を避ける) -->
+  <ItemGroup>
+    <Compile Include="..\AgentActions.Shell\ComInterop\*.cs" LinkBase="ComInterop" />
+    <Compile Include="..\AgentActions.Shell\Clsids.cs" Link="Clsids.cs" />
+  </ItemGroup>
+
+</Project>
